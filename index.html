@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Issue Tracker</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#f1f5f9;color:#172033}
+header{background:#172554;color:white;padding:22px;text-align:center}
+header h1{margin:0 0 8px}
+main{max-width:950px;margin:25px auto;padding:15px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.card,.panel{background:white;padding:18px;border-radius:12px;margin-bottom:16px;box-shadow:0 2px 9px #0000000d}
+.stat{font-size:27px;font-weight:bold;color:#2563eb}
+input,select,textarea{width:100%;padding:12px;margin:7px 0 14px;border:1px solid #cbd5e1;border-radius:7px}
+button{background:#2563eb;color:white;padding:11px 17px;border:0;border-radius:7px;cursor:pointer}
+button:hover{background:#1d4ed8}
+.issue{border:1px solid #e2e8f0;padding:14px;border-radius:9px;margin:10px 0}
+.tag{display:inline-block;padding:5px 9px;border-radius:15px;background:#dbeafe;color:#1e40af;font-size:12px}
+.delete{background:#dc2626;margin-left:7px}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.filters input,.filters select{flex:1;min-width:130px}
+@media(max-width:550px){.stats{grid-template-columns:1fr}.filters{display:block}}
+</style>
+</head>
+<body>
+<header>
+<h1>Smart Issue Tracker</h1>
+<p>Report • Track • Resolve</p>
+</header>
+<main>
+<div class="stats">
+<div class="card">Total Issues<div class="stat" id="total">0</div></div>
+<div class="card">Pending<div class="stat" id="pending">0</div></div>
+<div class="card">Resolved<div class="stat" id="resolved">0</div></div>
+</div>
+
+<div class="panel">
+<h2>Register New Issue</h2>
+<form id="issueForm">
+<label>Your Name</label>
+<input id="name" required placeholder="Enter your name">
+<label>Issue Title</label>
+<input id="title" required placeholder="Example: Wi-Fi not working">
+<label>Category</label>
+<select id="category">
+<option>Technical</option>
+<option>Electricity</option>
+<option>Water</option>
+<option>Maintenance</option>
+<option>Other</option>
+</select>
+<label>Priority</label>
+<select id="priority">
+<option>Low</option><option>Medium</option><option>High</option>
+</select>
+<label>Description</label>
+<textarea id="description" required placeholder="Explain your issue"></textarea>
+<button type="submit">Submit Issue</button>
+</form>
+</div>
+
+<div class="panel">
+<h2>Issue Dashboard</h2>
+<div class="filters">
+<input id="search" placeholder="Search issue...">
+<select id="filter">
+<option value="All">All Status</option>
+<option>Pending</option>
+<option>In Progress</option>
+<option>Resolved</option>
+</select>
+</div>
+<div id="issues"></div>
+<button onclick="exportCSV()">Download CSV Report</button>
+</div>
+</main>
+<script>
+let data=JSON.parse(localStorage.getItem("issues")||"[]");
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem("issues",JSON.stringify(data));render()}
+$("issueForm").addEventListener("submit",function(e){
+e.preventDefault();
+data.unshift({
+id:Date.now(),
+name:$("name").value,
+title:$("title").value,
+category:$("category").value,
+priority:$("priority").value,
+description:$("description").value,
+status:"Pending",
+date:new Date().toLocaleDateString()
+});
+this.reset();save();
+});
+function render(){
+$("total").textContent=data.length;
+$("pending").textContent=data.filter(x=>x.status==="Pending").length;
+$("resolved").textContent=data.filter(x=>x.status==="Resolved").length;
+let q=$("search").value.toLowerCase();
+let f=$("filter").value;
+let list=data.filter(x=>(x.title+" "+x.name+" "+x.category).toLowerCase().includes(q)&&(f==="All"||x.status===f));
+$("issues").innerHTML=list.length?list.map(x=>`
+<div class="issue">
+<h3>${escapeHTML(x.title)}</h3>
+<p>${escapeHTML(x.description)}</p>
+<p>By: ${escapeHTML(x.name)} | ${escapeHTML(x.category)}</p>
+<p>Priority: <b>${escapeHTML(x.priority)}</b> | ${escapeHTML(x.date)}</p>
+<span class="tag">${escapeHTML(x.status)}</span><br><br>
+<select onchange="updateStatus(${x.id},this.value)">
+<option ${x.status==="Pending"?"selected":""}>Pending</option>
+<option ${x.status==="In Progress"?"selected":""}>In Progress</option>
+<option ${x.status==="Resolved"?"selected":""}>Resolved</option>
+</select>
+<button class="delete" onclick="removeIssue(${x.id})">Delete</button>
+</div>`).join(""):"<p>No issues found.</p>";
+}
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function updateStatus(id,status){data=data.map(x=>x.id===id?{...x,status}:x);save()}
+function removeIssue(id){if(confirm("Delete this issue?")){data=data.filter(x=>x.id!==id);save()}}
+$("search").addEventListener("input",render);
+$("filter").addEventListener("change",render);
+function exportCSV(){
+let rows=[["Name","Title","Category","Priority","Description","Status","Date"],...data.map(x=>[x.name,x.title,x.category,x.priority,x.description,x.status,x.date])];
+let csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
+let a=document.createElement("a");
+a.href=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv"}));
+a.download="issues-report.csv";a.click();URL.revokeObjectURL(a.href);
+}
+render();
+</script>
+</body>
+  </html>
+  
