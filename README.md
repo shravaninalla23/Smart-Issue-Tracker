@@ -25,3 +25,6 @@ Open index.html in any web browser.
 
 ## Author
 Shravani
+## Live Demo
+
+https://shravaninalla23.github.io/Smart-Issue-Tracker/
